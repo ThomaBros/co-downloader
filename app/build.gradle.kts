@@ -14,8 +14,8 @@ android {
         applicationId = "app.codownloader"
         minSdk = 29
         targetSdk = 36
-        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 3 // -PtestCode / -PtestName: only for update tests
-        versionName = (findProperty("testName") as String?) ?: "1.1.0"
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 4 // -PtestCode / -PtestName: only for update tests
+        versionName = (findProperty("testName") as String?) ?: "1.1.1"
     }
     signingConfigs {
         if (signingFile.exists()) create("release") {

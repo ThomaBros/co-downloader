@@ -144,7 +144,8 @@ class MainActivity : Screen() {
     }
 
     private fun drawGet() {
-        body.addView(head("CO-Downloader"))
+        body.addView(head("CO-Downloader").apply { setPadding(0, 0, 0, dp(2)) })
+        body.addView(text("Version ${currentVersion()} · needs Android 10 or newer", 11f, 0.55f).apply { setPadding(0, 0, 0, dp(12)) })
         val f = field(link, "Paste a link") { setLink(it); draw(); look() }
         row(f, button("Paste") {
             setLink(getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() ?: ""); draw(); look()
@@ -221,7 +222,7 @@ class MainActivity : Screen() {
         val wifi = prefs().getBoolean("wifi", true)
         item("Download on Wi-Fi only", "", button(if (wifi) "On" else "Off", wifi) { prefs().edit().putBoolean("wifi", !wifi).apply(); if (Jobs.waiting() || Worker.busy()) Start.now(this, true); draw() })
         item("Download engine (yt-dlp)", engineLine.ifEmpty { "Version " + Engine.version(this) }, button("Update engine", true) { updateEngine(false) })
-        item("App version ${currentVersion()}", "Looks online and in your update folder", button("Check", true) { checkForUpdate(false) })
+        item("App version ${currentVersion()}", "Needs Android 10 or newer. Looks online and in your update folder", button("Check", true) { checkForUpdate(false) })
         item("Online update address", Updater.address(this).ifEmpty { "Off" }, button("Change") { askAddress() })
         item("App update folder", Updater.folder(this)?.lastPathSegment?.substringAfter(':') ?: "Only for new versions of this app. Not chosen yet", button("Choose") { chooseUpdateFolder { draw() } })
         item("MP3 files", Folders.label(this, true), button("Change") { askFolder(true) })
