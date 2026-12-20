@@ -57,12 +57,13 @@ abstract class Screen : ComponentActivity() {
         root.setOnApplyWindowInsetsListener { v, w ->
             if (Build.VERSION.SDK_INT >= 30) w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()).let { v.setPadding(it.left, it.top, it.right, it.bottom) }
             else @Suppress("DEPRECATION") v.setPadding(w.systemWindowInsetLeft, w.systemWindowInsetTop, w.systemWindowInsetRight, w.systemWindowInsetBottom)
-            w
+            // Used up here. Passing it on made web pages (YouTube) leave the same space empty a second time.
+            if (Build.VERSION.SDK_INT >= 30) WindowInsets.CONSUMED else @Suppress("DEPRECATION") w.consumeSystemWindowInsets()
         }
         root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
         val nav = LinearLayout(this)
         listOf("Browse", "Get", "Downloads", "Settings").forEachIndexed { i, n ->
-            val t = text(n, 13f).apply { gravity = Gravity.CENTER; maxLines = 1; minHeight = dp(54); setOnClickListener { go(i) } }
+            val t = text(n, 13f).apply { gravity = Gravity.CENTER; maxLines = 1; minHeight = dp(42); setOnClickListener { go(i) } }
             tabs += t; nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         }
         root.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, 1))
@@ -115,11 +116,11 @@ abstract class Screen : ComponentActivity() {
         setOnClickListener { f() }
     }
     protected fun pick(s: String, on: Boolean, f: () -> Unit) = button(s, on) { f(); draw() }.apply { isSelected = on }
-    protected fun row(vararg v: View, lastFixed: Boolean = false, into: LinearLayout = body) = into.addView(LinearLayout(this).apply {
-        setPadding(0, 0, 0, dp(10))
+    protected fun row(vararg v: View, lastFixed: Boolean = false, into: LinearLayout = body, high: Int = 48, gap: Int = 10) = into.addView(LinearLayout(this).apply {
+        setPadding(0, 0, 0, dp(gap))
         v.forEachIndexed { i, x ->
             val fixed = lastFixed && i == v.size - 1
-            addView(x, LinearLayout.LayoutParams(if (fixed) -2 else 0, dp(48), if (fixed) 0f else 1f).apply { if (i > 0) marginStart = dp(8) })
+            addView(x, LinearLayout.LayoutParams(if (fixed) -2 else 0, dp(high), if (fixed) 0f else 1f).apply { if (i > 0) marginStart = dp(8) })
         }
     })
     fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

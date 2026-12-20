@@ -27,11 +27,11 @@ class BrowseActivity : Screen() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val page = FrameLayout(this)
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), 0) }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), 0) }
         address = field("", "Site address or YouTube search") { s -> ask = ""; hideKeys(); Browse.address(s)?.let { browse.open(it) } }
         val top = LinearLayout(this).apply {
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            addView(button("Back") { back() }, LinearLayout.LayoutParams(-2, dp(46)).apply { marginEnd = dp(8) }); addView(address, LinearLayout.LayoutParams(0, dp(46), 1f))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            addView(button("Back") { back() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(6) }); addView(address, LinearLayout.LayoutParams(0, dp(40), 1f))
         }
         frame(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(top); addView(page, LinearLayout.LayoutParams(-1, 0, 1f)); addView(body) }) { if (it != BROWSE) main(it) }
         browse = Browse(this, page) { draw() }
@@ -67,7 +67,7 @@ class BrowseActivity : Screen() {
         if (!address.hasFocus()) u.removePrefix("https://").removePrefix("www.").let { if (address.text.toString() != it) address.setText(it) }
         body.removeAllViews()
         if (ask.isNotEmpty() && askPage) ask = if (Browse.problem(u) == null) u.substringBefore('#') else ""
-        if (ask.isEmpty()) { row(button("Download", true) { Browse.problem(browse.url)?.let(::toast) ?: askDownload(browse.url.substringBefore('#'), true) }); return }
+        if (ask.isEmpty()) { row(button("Download", true) { Browse.problem(browse.url)?.let(::toast) ?: askDownload(browse.url.substringBefore('#'), true) }, high = 40, gap = 4); return }
         val (audio, q) = choice(body)
         if (ask.contains("list=") && !ask.contains("/playlist?")) {
             label("Playlist")
