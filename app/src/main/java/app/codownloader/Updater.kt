@@ -127,6 +127,7 @@ fun MainActivity.checkForUpdate(quiet: Boolean) {
     if (!quiet) toast("Looking for a newer version")
     bg({ Updater.find(this) { trouble = it } }) { u ->
         if (u == null) { if (!quiet) toast(if (trouble.isEmpty()) "CO-Downloader is up to date (${currentVersion()})." else "No newer version found. $trouble"); return@bg }
+        if (quiet && prefs().getBoolean("updateWaiting", false) && packageManager.canRequestPackageInstalls()) { installUpdate(u); return@bg } // came back after the permission (Android may restart the app)
         dialog {
             setTitle("Update ready: ${u.versionName}")
             setMessage("A newer CO-Downloader was found and checked: same app, newer version, signed with your key.\n\nYour files and list stay. The app restarts, and a running download continues when you open it again.")
@@ -136,18 +137,34 @@ fun MainActivity.checkForUpdate(quiet: Boolean) {
     }
 }
 
+/** The update that waits for the one-time Android permission; installs by itself when the user comes back. */
+private var waitingUpdate: Updater.Found? = null
+
 private fun MainActivity.installUpdate(u: Updater.Found) {
     if (!packageManager.canRequestPackageInstalls()) {
-        dialog {
-            setTitle("One-time permission")
-            setMessage("Android needs your OK once to let CO-Downloader install its own updates. On the next screen, switch on \"Allow from this source\", then come back and tap Check again.")
-            setPositiveButton("Open setting") { _, _ -> startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
-            setNegativeButton("Cancel", null)
-        }
+        waitingUpdate = u
+        prefs().edit().putBoolean("updateWaiting", true).apply()
+        toast("Switch on \"Allow from this source\", then go back. The update installs by itself.")
+        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
         return
     }
+    waitingUpdate = null
+    prefs().edit().remove("updateWaiting").apply()
     toast("Installing ${u.versionName}")
     bg({ Updater.install(this, u) { msg -> runOnUiThread { toast(msg) } } }) {}
+}
+
+/** Called from onResume: back from the permission screen. */
+fun MainActivity.resumeUpdate() {
+    val u = waitingUpdate ?: return
+    if (packageManager.canRequestPackageInstalls()) { installUpdate(u); return }
+    waitingUpdate = null
+    dialog {
+        setTitle("Update ready: ${u.versionName}")
+        setMessage("To install it, Android needs \"Allow from this source\" switched on once.")
+        setPositiveButton("Switch it on") { _, _ -> installUpdate(u) }
+        setNegativeButton("Later") { _, _ -> prefs().edit().remove("updateWaiting").apply(); u.file.delete() }
+    }
 }
 
 fun MainActivity.currentVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"

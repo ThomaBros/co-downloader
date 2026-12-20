@@ -78,7 +78,7 @@ class MainActivity : Screen() {
         draw()
         if (Jobs.waiting()) Start.now(this)
     }
-    override fun onResume() { super.onResume(); if (tab == BROWSE && webOpen) { webOpen = false; draw() } } // the page was closed, or it crashed
+    override fun onResume() { super.onResume(); resumeUpdate(); if (tab == BROWSE && webOpen) { webOpen = false; draw() } } // the page was closed, or it crashed
     override fun onDestroy() { if (here === this) here = null; super.onDestroy() }
     override fun onStop() { Jobs.listener = null; super.onStop() }
 
