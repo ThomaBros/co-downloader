@@ -130,7 +130,7 @@ fun MainActivity.checkForUpdate(quiet: Boolean) {
         if (quiet && prefs().getBoolean("updateWaiting", false) && packageManager.canRequestPackageInstalls()) { installUpdate(u); return@bg } // came back after the permission (Android may restart the app)
         dialog {
             setTitle("Update ready: ${u.versionName}")
-            setMessage("A newer CO-Downloader was found and checked: same app, newer version, signed with your key.\n\nYour files and list stay. The app restarts, and a running download continues when you open it again.")
+            setMessage("A newer CO-Downloader was found and checked: same app, newer version, signed with your key.\n\nYour files and list stay. The app closes to update; open it again and a running download continues.")
             setPositiveButton("Install now") { _, _ -> installUpdate(u) }
             setNegativeButton("Later") { _, _ -> u.file.delete() }
         }
