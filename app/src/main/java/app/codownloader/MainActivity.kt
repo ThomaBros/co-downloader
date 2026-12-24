@@ -228,6 +228,27 @@ class MainActivity : Screen() {
         item("MP3 files", Folders.label(this, true), button("Change") { askFolder(true) })
         item("Video files", Folders.label(this, false), button("Change") { askFolder(false) })
         item("Open source", "Uses yt-dlp, youtubedl-android (GPL-3.0), FFmpeg, Python and QuickJS", null)
+        body.addView(text("CO-Downloader · Version ${currentVersion()} · needs Android 10 or newer", 12f, .75f).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
+        body.addView(text("developed, licensed & copyright @ thomabros.co.uk", 12f, .75f).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
+        body.addView(contactLine(text("", 15f)))
+    }
+
+    // The same last lines in every app: version, copyright, contact (RULES/APP_FOOTER_RULE.md)
+    private val contact = "mjt@thomabros.co.uk"
+    private fun copyContact() {
+        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Email", contact))
+        android.widget.Toast.makeText(this, "Email address copied", android.widget.Toast.LENGTH_LONG).show()
+    }
+    private fun writeEmail() { // only the address and the subject go along, nothing else from the app
+        try { startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$contact?subject=" + android.net.Uri.encode("CO-Downloader ${currentVersion()}")))) }
+        catch (_: android.content.ActivityNotFoundException) { copyContact() }
+    }
+    private fun <T : android.widget.TextView> contactLine(t: T) = t.apply {
+        text = "Contact me: $contact"; gravity = android.view.Gravity.CENTER; minHeight = (48 * resources.displayMetrics.density).toInt()
+        paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+        contentDescription = "Contact me: $contact. Tap to write an email, hold to copy the address."
+        setOnClickListener { writeEmail() }
+        setOnLongClickListener { copyContact(); true }
     }
 
     private fun askFolder(audio: Boolean) {
