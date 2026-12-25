@@ -234,7 +234,7 @@ class MainActivity : Screen() {
     }
 
     // The same last lines in every app: version, copyright, contact (RULES/APP_FOOTER_RULE.md)
-    private val contact = "mjt@thomabros.co.uk"
+    private val contact = "hello@thomabros.co.uk"
     private fun copyContact() {
         getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Email", contact))
         android.widget.Toast.makeText(this, "Email address copied", android.widget.Toast.LENGTH_LONG).show()
@@ -244,9 +244,9 @@ class MainActivity : Screen() {
         catch (_: android.content.ActivityNotFoundException) { copyContact() }
     }
     private fun <T : android.widget.TextView> contactLine(t: T) = t.apply {
-        text = "Contact me: $contact"; gravity = android.view.Gravity.CENTER; minHeight = (48 * resources.displayMetrics.density).toInt()
+        text = "$contact"; gravity = android.view.Gravity.CENTER; minHeight = (48 * resources.displayMetrics.density).toInt()
         paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-        contentDescription = "Contact me: $contact. Tap to write an email, hold to copy the address."
+        contentDescription = "$contact. Tap to write an email, hold to copy the address."
         setOnClickListener { writeEmail() }
         setOnLongClickListener { copyContact(); true }
     }
