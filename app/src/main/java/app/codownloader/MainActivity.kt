@@ -44,6 +44,7 @@ class MainActivity : Screen() {
     private var tab = BROWSE
     private var webOpen = false // a web page is open in BrowseActivity
     private var link = ""
+    private var typed: EditText? = null // the link field on the screen
     private var title = ""
     private var author = ""
     private var cover: Bitmap? = null
@@ -57,7 +58,7 @@ class MainActivity : Screen() {
         super.onCreate(b)
         here = this
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(16)) }
-        scroll = ScrollView(this).apply { addView(body); defaultFocusHighlightEnabled = false } // no grey shade after the Back key
+        scroll = ScrollView(this).apply { addView(body); if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false } // no grey shade after the Back key
         frame(scroll) { go(it) }
         if (b != null) { tab = b.getInt("tab"); link = b.getString("link", ""); } else take(intent)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -88,6 +89,7 @@ class MainActivity : Screen() {
     }
 
     private fun setLink(s: String) {
+        typed = null
         link = Regex("https?://\\S+").find(s)?.value ?: ""
         title = ""; author = ""; cover = null
         whole = link.contains("/playlist?")
@@ -108,7 +110,7 @@ class MainActivity : Screen() {
     }
 
     private fun fetch(u: String): ByteArray {
-        val c = URL(u).openConnection() as HttpURLConnection
+        val c = Old.connect(this, u)
         c.connectTimeout = 8000; c.readTimeout = 8000
         try { return c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
     }
@@ -129,6 +131,8 @@ class MainActivity : Screen() {
     // ---------- drawing ----------
 
     override fun draw() {
+        typed?.text?.toString()?.trim()?.let { if (it.isNotEmpty() && it != link) setLink(it) } // a typed link stays when MP3, Video or the quality is tapped
+        typed = null
         mark(tab)
         body.removeAllViews(); bars.clear()
         when (tab) { BROWSE -> drawBrowse(); GET -> drawGet(); JOBS -> drawJobs(); else -> drawSettings() }
@@ -145,10 +149,11 @@ class MainActivity : Screen() {
 
     private fun drawGet() {
         body.addView(head("CO-Downloader").apply { setPadding(0, 0, 0, dp(2)) })
-        body.addView(text("Version ${currentVersion()} · needs Android 10 or newer", 11f, 0.55f).apply { setPadding(0, 0, 0, dp(12)) })
+        body.addView(text("Version ${currentVersion()} · needs Android 5.1 or newer", 11f, 0.55f).apply { setPadding(0, 0, 0, dp(12)) })
         val f = field(link, "Paste a link") { setLink(it); draw(); look() }
+        typed = f
         row(f, button("Paste") {
-            setLink(getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() ?: ""); draw(); look()
+            setLink(sys(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() ?: ""); draw(); look()
         }, lastFixed = true)
         if (link.isEmpty()) body.addView(text("Paste a link, or use Share in the YouTube app.", 13f, .75f).apply { setPadding(0, 0, 0, dp(10)) })
         else if (title.isNotEmpty()) body.addView(card().apply {
@@ -165,7 +170,7 @@ class MainActivity : Screen() {
             if (f.text.toString().trim() != link) setLink(f.text.toString())
             if (link.isEmpty()) toast("Paste a link first.")
             else {
-                askNotifications()
+                askPermissions()
                 Jobs.add(link, audio, now, whole, title.ifEmpty { link }); Start.now(this)
                 setLink(""); go(JOBS)
             }
@@ -197,7 +202,7 @@ class MainActivity : Screen() {
             val t = text(line(j), 13f); addView(t)
             bars[j.id] = bar to t
             val bs = ArrayList<View>()
-            fun again() { j.tries = 0; j.nextAt = 0; Jobs.set(j, St.WAIT); Start.now(this@MainActivity) }
+            fun again() { askPermissions(); j.tries = 0; j.nextAt = 0; Jobs.set(j, St.WAIT); Start.now(this@MainActivity) }
             when (j.st) {
                 St.RUN, St.WAIT -> bs += button("Pause") { Jobs.set(j, St.PAUSE); if (Worker.current === j) Worker.stopCurrent(j) }
                 St.PAUSE -> bs += button("Resume", true) { again() }
@@ -222,13 +227,13 @@ class MainActivity : Screen() {
         val wifi = prefs().getBoolean("wifi", true)
         item("Download on Wi-Fi only", "", button(if (wifi) "On" else "Off", wifi) { prefs().edit().putBoolean("wifi", !wifi).apply(); if (Jobs.waiting() || Worker.busy()) Start.now(this, true); draw() })
         item("Download engine (yt-dlp)", engineLine.ifEmpty { "Version " + Engine.version(this) }, button("Update engine", true) { updateEngine(false) })
-        item("App version ${currentVersion()}", "Needs Android 10 or newer. Looks online and in your update folder", button("Check", true) { checkForUpdate(false) })
+        item("App version ${currentVersion()}", "Needs Android 5.1 or newer. Looks online and in your update folder", button("Check", true) { checkForUpdate(false) })
         item("Online update address", Updater.address(this).ifEmpty { "Off" }, button("Change") { askAddress() })
         item("App update folder", Updater.folder(this)?.lastPathSegment?.substringAfter(':') ?: "Only for new versions of this app. Not chosen yet", button("Choose") { chooseUpdateFolder { draw() } })
         item("MP3 files", Folders.label(this, true), button("Change") { askFolder(true) })
         item("Video files", Folders.label(this, false), button("Change") { askFolder(false) })
         item("Open source", "Uses yt-dlp, youtubedl-android (GPL-3.0), FFmpeg, Python and QuickJS", null)
-        body.addView(text("CO-Downloader · Version ${currentVersion()} · needs Android 10 or newer", 12f, .75f).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
+        body.addView(text("CO-Downloader · Version ${currentVersion()} · needs Android 5.1 or newer", 12f, .75f).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
         body.addView(text("developed, licensed & copyright @ thomabros.co.uk", 12f, .75f).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
         body.addView(contactLine(text("", 15f)))
     }
@@ -236,7 +241,7 @@ class MainActivity : Screen() {
     // The same last lines in every app: version, copyright, contact (RULES/APP_FOOTER_RULE.md)
     private val contact = "hello@thomabros.co.uk"
     private fun copyContact() {
-        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Email", contact))
+        sys(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Email", contact))
         android.widget.Toast.makeText(this, "Email address copied", android.widget.Toast.LENGTH_LONG).show()
     }
     private fun writeEmail() { // only the address and the subject go along, nothing else from the app

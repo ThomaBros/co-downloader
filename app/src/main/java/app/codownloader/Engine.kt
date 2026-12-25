@@ -7,7 +7,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import java.util.concurrent.locks.ReentrantReadWriteLock
 
 class App : Application() {
-    override fun onCreate() { super.onCreate(); if (getProcessName() == packageName) Jobs.load(this) } // the web process has no list
+    override fun onCreate() { super.onCreate(); if (Old.processName() == packageName) Jobs.load(this) } // the web process has no list
 }
 
 /** yt-dlp + ffmpeg. The write lock keeps an engine update away from a running download. */
@@ -29,6 +29,7 @@ object Engine {
         if (!lock.writeLock().tryLock()) return "Pause the running download first, then update."
         try {
             ready(c)
+            if (android.os.Build.VERSION.SDK_INT < 26) javax.net.ssl.HttpsURLConnection.setDefaultSSLSocketFactory(Old.roots(c)) // the library downloads yt-dlp from GitHub itself
             val r = YoutubeDL.getInstance().updateYoutubeDL(c.applicationContext, YoutubeDL.UpdateChannel._STABLE)
             c.prefs().edit().putLong("engineCheck", System.currentTimeMillis()).apply()
             return if (r == YoutubeDL.UpdateStatus.DONE) "Engine updated to ${version(c)}" else "Engine is up to date (${version(c)})"

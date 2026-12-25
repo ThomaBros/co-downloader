@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
@@ -49,7 +50,8 @@ object Worker {
     fun stopCurrent(j: Job) = thread {
         repeat(40) {
             if (current !== j || (j.st == St.RUN && Jobs.has(j))) return@thread
-            YoutubeDL.getInstance().destroyProcessById(j.id)
+            val kids = if (Build.VERSION.SDK_INT < 26) Old.children() else emptyList()
+            if (YoutubeDL.getInstance().destroyProcessById(j.id)) Old.kill(kids)
             Thread.sleep(250)
         }
     }
@@ -58,7 +60,12 @@ object Worker {
 
     /** Null when the network is fine, otherwise what we are waiting for. */
     fun blocked(c: Context): String? {
-        val cm = c.getSystemService(ConnectivityManager::class.java)
+        val cm = c.sys(ConnectivityManager::class.java)
+        if (Build.VERSION.SDK_INT < 23) @Suppress("DEPRECATION") return when {
+            cm.activeNetworkInfo?.isConnected != true -> if (wifiOnly(c)) "Waiting for Wi-Fi" else "Waiting for internet"
+            wifiOnly(c) && cm.isActiveNetworkMetered -> "Waiting for Wi-Fi"
+            else -> null
+        }
         val n = cm.getNetworkCapabilities(cm.activeNetwork)
         return when {
             wifiOnly(c) && n?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true -> "Waiting for Wi-Fi"
@@ -68,16 +75,16 @@ object Worker {
     }
 
     fun note(c: Context, text: String, pct: Int): Notification {
-        c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CH, "Downloads", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) c.sys(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CH, "Downloads", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(c, 0, Intent(c, OpenActivity::class.java).putExtra("tab", Screen.JOBS), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_note).setContentTitle("CO-Downloader").setContentText(text)
+        return (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CH) else @Suppress("DEPRECATION") Notification.Builder(c).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_note).setContentTitle("CO-Downloader").setContentText(text)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).apply { if (pct >= 0) setProgress(100, pct, false) }.build()
     }
-    private fun show(r: Run, text: String, pct: Int) { if (!r.stop) r.c.getSystemService(NotificationManager::class.java).notify(1, note(r.c, text, pct)) }
+    private fun show(r: Run, text: String, pct: Int) { if (!r.stop) r.c.sys(NotificationManager::class.java).notify(1, note(r.c, text, pct)) }
 
     private fun loop(r: Run) {
         val c = r.c
-        val wake = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "codownloader:work")
+        val wake = c.sys(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "codownloader:work")
         try {
             while (!r.stop) {
                 val j = Jobs.next()
@@ -160,6 +167,11 @@ object Worker {
         val last = errors.last().take(300)
         if (text.contains("No space left")) { Jobs.set(j, St.FAIL, "The phone is full. Free some space, then Retry."); return false }
         if (LOGIN.containsMatchIn(last)) { Jobs.set(j, St.FAIL, "This site only allows downloads with an account, so it does not work here."); return false }
+        if (Old.mustAskStorage(c)) { // Android 6 to 9: the file is ready, only the permission is missing. It saves by itself once allowed.
+            j.tries++; j.nextAt = System.currentTimeMillis() + 8000
+            if (j.tries >= 75) { j.tries = 0; Jobs.set(j, St.FAIL, "Not saved: allow storage for CO-Downloader, then Retry.") } else Jobs.set(j, St.WAIT, "Allow storage for CO-Downloader, then it is saved by itself")
+            return false
+        }
         val net = blocked(c) != null || errors.any { NETWORK.containsMatchIn(it) }
         if (!net && errors.all { HOPELESS.containsMatchIn(it) }) {
             if (j.saved > 0) done(j, ", ${errors.size} not available on YouTube") else Jobs.set(j, St.FAIL, last)
@@ -179,7 +191,7 @@ object Worker {
     }
 
     private fun titleFrom(j: Job, line: String) {
-        val n = File(line.substringAfter("Destination: ").trim()).name.replace(Regex("(\\.f[0-9-]+)?\\.[A-Za-z0-9]{2,5}$"), "")
+        val n = File(line.substringAfter("Destination: ").trim()).name.replace(Regex("(\\.f[0-9][0-9A-Za-z-]*)?\\.[A-Za-z0-9]{2,5}$"), "")
         if (n.isNotBlank() && j.title == j.url) { j.title = n; Jobs.changed() }
     }
 
@@ -212,6 +224,7 @@ object Worker {
             val own = Folders.save(c, audio, f, mime)
             if (own != null) { f.delete(); j.uri = own.toString(); j.saved++; j.tries = 0; Jobs.changed(); continue }
             if (Folders.chosen(c, audio) != null) j.where = "your folder could not be used, saved in " + Folders.standard(audio)
+            if (Build.VERSION.SDK_INT < 29) { val u = Old.save(c, audio, f, mime); f.delete(); j.uri = u; j.saved++; j.tries = 0; Jobs.changed(); continue }
             val where = if (audio) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val v = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, f.name); put(MediaStore.MediaColumns.MIME_TYPE, mime)

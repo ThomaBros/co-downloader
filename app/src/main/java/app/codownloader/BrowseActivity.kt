@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -56,7 +57,7 @@ class BrowseActivity : Screen() {
     /** Back to the start page with the site buttons. */
     fun close() { if (!isFinishing) { main(BROWSE); finish() } }
     private fun back() { if (ask.isNotEmpty()) { ask = ""; draw() } else if (!browse.back()) close() }
-    private fun hideKeys() { address.clearFocus(); getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(address.windowToken, 0) }
+    private fun hideKeys() { address.clearFocus(); sys(InputMethodManager::class.java).hideSoftInputFromWindow(address.windowToken, 0) }
 
     /** Opens the MP3 / Video choice for this link, under the web page. */
     fun askDownload(u: String, page: Boolean = false) { ask = u; askPage = page; askWhole = u.contains("/playlist?"); draw() }
@@ -74,7 +75,7 @@ class BrowseActivity : Screen() {
             row(pick("This one", !askWhole) { askWhole = false }, pick("Whole playlist", askWhole) { askWhole = true })
         }
         row(button("Close") { ask = ""; draw() }, button("Start download", true) {
-            askNotifications()
+            askPermissions()
             sendBroadcast(Intent(this, AddReceiver::class.java).putExtra("url", ask).putExtra("audio", audio).putExtra("q", q).putExtra("whole", askWhole)
                 .putExtra("title", if (askPage && !askWhole) browse.title.ifEmpty { ask } else ask).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
             ask = ""; draw(); toast("Added. See Downloads.")
@@ -100,7 +101,7 @@ class OpenActivity : Activity() {
         if (intent.action == Intent.ACTION_SEND) go.putExtra(Intent.EXTRA_TEXT, intent.getStringExtra(Intent.EXTRA_TEXT) ?: "") else go.putExtra("tab", intent.getIntExtra("tab", Screen.JOBS))
         val m = MainActivity.here
         if (m != null) {
-            getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.taskId == m.taskId }?.moveToFront()
+            sys(android.app.ActivityManager::class.java).appTasks.firstOrNull { (if (Build.VERSION.SDK_INT >= 29) it.taskInfo?.taskId else @Suppress("DEPRECATION") it.taskInfo?.id) == m.taskId }?.moveToFront()
             m.startActivity(go.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         } else startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()

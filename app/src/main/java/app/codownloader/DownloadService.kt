@@ -22,8 +22,8 @@ object Start {
         if (Build.VERSION.SDK_INT >= 34) {
             val job = JobInfo.Builder(1, ComponentName(c, DownloadJob::class.java)).setUserInitiated(true).setPersisted(true)
                 .setRequiredNetworkType(if (Worker.wifiOnly(c)) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY).build()
-            c.getSystemService(JobScheduler::class.java).schedule(job)
-        } else if (!Worker.busy()) c.startForegroundService(Intent(c, DownloadService::class.java))
+            c.sys(JobScheduler::class.java).schedule(job)
+        } else if (!Worker.busy()) Intent(c, DownloadService::class.java).let { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(it) else c.startService(it) }
     }
 }
 
@@ -77,19 +77,19 @@ class Watch : JobService() {
     companion object {
         fun plan(c: Context, id: Int) {
             val wait = if (Worker.blocked(c) == null) 60_000L else 15 * 60_000L
-            c.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(id, ComponentName(c, Watch::class.java))
+            c.sys(JobScheduler::class.java).schedule(JobInfo.Builder(id, ComponentName(c, Watch::class.java))
                 .setMinimumLatency(wait).setOverrideDeadline(wait * 2).setPersisted(true).build())
         }
     }
 }
 
-/** Android 10 to 13. */
+/** Android 5 to 13. */
 class DownloadService : Service() {
     private var run: Worker.Run? = null
     override fun onBind(i: Intent?) = null
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
-        try { startForeground(1, Worker.note(this, "Starting", -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
-        if (!Worker.busy()) run = Worker.begin(this) { if (!Worker.busy()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
+        try { Worker.note(this, "Starting", -1).let { if (Build.VERSION.SDK_INT >= 29) startForeground(1, it, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(1, it) } } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
+        if (!Worker.busy()) run = Worker.begin(this) { if (!Worker.busy()) { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true); stopSelf() } }
         return START_STICKY // comes back after a crash
     }
     override fun onDestroy() { run?.let { Worker.halt(it, "") }; super.onDestroy() }

@@ -68,15 +68,21 @@ abstract class Screen : ComponentActivity() {
         }
         root.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, 1))
         root.addView(nav)
+        // Before Android 9 the first text field takes the focus by itself, and the keyboard covers half of a small screen.
+        if (Build.VERSION.SDK_INT < 28) { root.isFocusableInTouchMode = true; body.isFocusableInTouchMode = true }
         setContentView(root)
     }
 
     protected fun mark(tab: Int) = tabs.forEachIndexed { i, t ->
         t.alpha = if (i == tab) 1f else .6f; t.setTypeface(null, if (i == tab) Typeface.BOLD else Typeface.NORMAL); t.isSelected = i == tab
-        t.foreground = if (i == tab) android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(Color.WHITE))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) } else null
+        if (Build.VERSION.SDK_INT < 23) t.background = if (i == tab) Old.TopLine(dp(2)) else null
+        else t.foreground = if (i == tab) android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(Color.WHITE))).apply { setLayerGravity(0, Gravity.TOP or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) } else null
     }
 
-    protected fun askNotifications() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    /** Notifications (Android 13+), or the storage permission (Android 6 to 9). */
+    protected fun askPermissions() {
+        if (Old.mustAskStorage(this)) askNotify.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
     /** The MP3 / Video and quality buttons. Returns what is chosen now. */
     protected fun choice(into: LinearLayout): Pair<Boolean, String> {

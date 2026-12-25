@@ -41,6 +41,7 @@ class Browse(private val a: BrowseActivity, private val holder: FrameLayout, pri
         w.webViewClient = object : WebViewClient() {
             // Websites may try to open other apps; stay here.
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.scheme != "https" && r.url.scheme != "http"
+            @Deprecated("Deprecated in Java") override fun shouldOverrideUrlLoading(v: WebView, u: String) = !u.startsWith("https:") && !u.startsWith("http:") // Android 5 and 6
             override fun onPageStarted(v: WebView, u: String, i: Bitmap?) { if (v === web) { loading = true; at(u) } }
             override fun onPageFinished(v: WebView, u: String) { if (v === web) { loading = false; at(v.url ?: u) } }
             override fun doUpdateVisitedHistory(v: WebView, u: String, again: Boolean) { if (v === web) at(u) }
