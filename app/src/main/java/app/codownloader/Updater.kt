@@ -109,7 +109,7 @@ object Updater {
         try {
             a.filesDir.setExecutable(true, false); u.file.parentFile?.setExecutable(true, false)
             check(u.file.setReadable(true, false)) { "the file could not be shared" }
-            a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(u.file), "application/vnd.android.package-archive").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(u.file), "application/vnd.android.package-archive").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) // CLEAR_TASK: else an old, finished install screen comes back
         } catch (e: Exception) { result("The update did not install: " + (e.message ?: "unknown reason")) }
     }
 
@@ -197,10 +197,9 @@ fun MainActivity.resumeUpdate() {
 
 fun MainActivity.currentVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
 
-fun MainActivity.chooseUpdateFolder(done: () -> Unit) = pickFolder { uri ->
-    if (uri != null) try {
+fun MainActivity.takeUpdateFolder(uri: Uri) {
+    try {
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         prefs().edit().putString("updateTree", uri.toString()).apply()
     } catch (_: Exception) { toast("That folder cannot be used.") }
-    done()
 }

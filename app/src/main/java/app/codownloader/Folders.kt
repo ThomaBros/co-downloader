@@ -23,9 +23,16 @@ object Folders {
         return if (usable(c, u)) name else "$name (no access, choose it again)"
     }
 
-    fun set(c: Context, audio: Boolean, u: Uri?) {
-        if (u != null) c.contentResolver.takePersistableUriPermission(u, RW)
+    /** false = the folder cannot be written to; then the old choice stays. */
+    fun set(c: Context, audio: Boolean, u: Uri?): Boolean {
+        if (u != null) try {
+            c.contentResolver.takePersistableUriPermission(u, RW)
+            val r = c.contentResolver
+            val t = DocumentsContract.createDocument(r, DocumentsContract.buildDocumentUriUsingTree(u, DocumentsContract.getTreeDocumentId(u)), "application/octet-stream", "co-downloader-test.tmp") ?: return false
+            DocumentsContract.deleteDocument(r, t)
+        } catch (e: Exception) { android.util.Log.w("CO-Downloader", "folder", e); return false }
         c.prefs().edit().apply { if (u == null) remove(key(audio)) else putString(key(audio), u.toString()) }.apply()
+        return true
     }
 
     /** Copies and waits until it is really on the storage, so a phone that loses power right after "Saved" keeps the file. */

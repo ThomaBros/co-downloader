@@ -14,8 +14,8 @@ android {
         applicationId = "app.codownloader"
         minSdk = 22          // Galaxy XCover 3 = Android 5.1.1
         targetSdk = 36
-        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 10 // -PtestCode / -PtestName: only for update tests
-        versionName = (findProperty("testName") as String?) ?: "1.2.0"
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 11 // -PtestCode / -PtestName: only for update tests
+        versionName = (findProperty("testName") as String?) ?: "1.2.1"
     }
     signingConfigs {
         if (signingFile.exists()) create("release") {

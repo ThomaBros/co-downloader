@@ -51,8 +51,16 @@ class MainActivity : Screen() {
     private var whole = false
     private var engineLine = ""
     private val bars = HashMap<String, Pair<ProgressBar, TextView>>()
-    private var folderDone: ((Uri?) -> Unit)? = null
-    private val folderPick = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folderDone?.invoke(it); folderDone = null }
+    private var picking = "" // which folder the open folder screen is for; kept when Android closes this app behind that screen
+    private val folderPick = registerForActivityResult(object : ActivityResultContracts.OpenDocumentTree() {
+        // older Androids hide the phone's own storage in this screen unless they are asked to show it
+        override fun createIntent(context: android.content.Context, input: Uri?) = super.createIntent(context, input).putExtra("android.content.extra.SHOW_ADVANCED", true).putExtra("android.provider.extra.SHOW_ADVANCED", true)
+    }) { u -> val w = picking; picking = ""; if (u != null) picked(w, u); draw() }
+    private fun picked(what: String, u: Uri) = when (what) {
+        "audio", "video" -> if (Folders.set(this, what == "audio", u)) toast("Saved: " + Folders.label(this, what == "audio")) else toast("This folder cannot be written to. Choose another one.")
+        "update" -> takeUpdateFolder(u)
+        else -> Unit
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -60,7 +68,7 @@ class MainActivity : Screen() {
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(16)) }
         scroll = ScrollView(this).apply { addView(body); if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false } // no grey shade after the Back key
         frame(scroll) { go(it) }
-        if (b != null) { tab = b.getInt("tab"); link = b.getString("link", ""); } else take(intent)
+        if (b != null) { picking = b.getString("picking", ""); tab = b.getInt("tab"); link = b.getString("link", ""); } else take(intent)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { moveTaskToBack(true) } // an open web page may lie under this screen
         })
@@ -70,7 +78,7 @@ class MainActivity : Screen() {
         checkForUpdate(true)
     }
 
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab); o.putString("link", link) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("picking", picking); o.putInt("tab", tab); o.putString("link", link) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent); draw(); if (link.isNotEmpty()) look() }
 
     override fun onStart() {
@@ -229,7 +237,7 @@ class MainActivity : Screen() {
         item("Download engine (yt-dlp)", engineLine.ifEmpty { "Version " + Engine.version(this) }, button("Update engine", true) { updateEngine(false) })
         item("App version ${currentVersion()}", "Needs Android 5.1 or newer. Looks online and in your update folder", button("Check", true) { checkForUpdate(false) })
         item("Online update address", Updater.address(this).ifEmpty { "Off" }, button("Change") { askAddress() })
-        item("App update folder", Updater.folder(this)?.lastPathSegment?.substringAfter(':') ?: "Only for new versions of this app. Not chosen yet", button("Choose") { chooseUpdateFolder { draw() } })
+        item("App update folder", Updater.folder(this)?.lastPathSegment?.substringAfter(':') ?: "Only for new versions of this app. Not chosen yet", button("Choose") { pickFolder("update") })
         item("MP3 files", Folders.label(this, true), button("Change") { askFolder(true) })
         item("Video files", Folders.label(this, false), button("Change") { askFolder(false) })
         item("Open source", "Uses yt-dlp, youtubedl-android (GPL-3.0), FFmpeg, Python and QuickJS", null)
@@ -258,11 +266,8 @@ class MainActivity : Screen() {
 
     private fun askFolder(audio: Boolean) {
         val pick = {
-            toast("Open or make a folder, then tap Use this folder.")
-            pickFolder { u ->
-                if (u != null) try { Folders.set(this, audio, u) } catch (_: Exception) { toast("That folder cannot be used.") }
-                draw()
-            }
+            toast("Open or make a folder, then use it. Android does not allow the main Download folder itself.")
+            pickFolder(if (audio) "audio" else "video")
         }
         if (Folders.chosen(this, audio) == null) pick()
         else dialog {
@@ -300,7 +305,12 @@ class MainActivity : Screen() {
         body.addView(View(this).apply { setBackgroundColor(0x33FFFFFF) }, LinearLayout.LayoutParams(-1, 1))
     }
 
-    fun pickFolder(f: (Uri?) -> Unit) { folderDone = f; folderPick.launch(null) }
+    private fun pickFolder(what: String) {
+        // starts in Music or Movies: there "Use this folder" works at once
+        val at = Folders.chosen(this, what == "audio").takeIf { what != "update" } ?: android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + when (what) { "audio" -> "Music"; "video" -> "Movies"; else -> "" })
+        picking = what
+        try { folderPick.launch(at) } catch (_: Exception) { try { folderPick.launch(null) } catch (_: Exception) { picking = ""; toast("This phone has no folder screen. The standard folder is used.") } }
+    }
     fun <T> bg(work: () -> T, fail: (Throwable) -> Unit = { toast(it.message ?: "Something went wrong") }, done: (T) -> Unit) {
         thread { try { val r = work(); runOnUiThread { if (!isDestroyed) done(r) } } catch (e: Throwable) { runOnUiThread { if (!isDestroyed) fail(e) } } }
     }
