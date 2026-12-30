@@ -41,6 +41,20 @@ object Folders {
         if (d.statSize != f.length()) throw java.io.IOException("The file was not saved completely")
     }
 
+    /** The finished file in the chosen folder: right name (Android may add " (1)"), right size, and the .part file is gone. */
+    private fun renamed(c: Context, tree: Uri, id: String, f: File): Uri? {
+        val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+        var best: String? = null; var newest = Long.MIN_VALUE
+        c.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), cols, null, null, null)?.use { q ->
+            while (q.moveToNext()) {
+                val n = q.getString(1) ?: continue
+                if (n == f.name + ".part") return null
+                if (q.getLong(2) == f.length() && n.startsWith(f.nameWithoutExtension) && n.endsWith("." + f.extension) && q.getLong(3) > newest) { newest = q.getLong(3); best = q.getString(0) }
+            }
+        }
+        return best?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
+    }
+
     /** Copies under a .part name first, so a half file never looks finished. Returns null if the folder cannot be used. */
     fun save(c: Context, audio: Boolean, f: File, mime: String): Uri? {
         val tree = chosen(c, audio) ?: return null
@@ -52,7 +66,8 @@ object Folders {
             try { DocumentsContract.deleteDocument(r, DocumentsContract.buildDocumentUriUsingTree(tree, "$id/$part")) } catch (_: Exception) { } // left by a crash
             doc = DocumentsContract.createDocument(r, DocumentsContract.buildDocumentUriUsingTree(tree, id), "application/octet-stream", part) ?: return null
             write(c, doc, f)
-            return DocumentsContract.renameDocument(r, doc, f.name) ?: doc
+            return try { DocumentsContract.renameDocument(r, doc, f.name) ?: doc }
+            catch (e: Exception) { renamed(c, tree, id, f) ?: throw e } // Android 9 renames the file and then says it did not
         } catch (e: Exception) {
             android.util.Log.w("CO-Downloader", "own folder failed", e)
             if (doc != null) try { DocumentsContract.deleteDocument(r, doc) } catch (_: Exception) { }
