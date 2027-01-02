@@ -232,6 +232,7 @@ class MainActivity : Screen() {
 
     private fun drawSettings() {
         body.addView(head("Settings"))
+        item("How to use it", "What the app can do, step by step", button("Open", true) { HowToUse.show(this) })
         val wifi = prefs().getBoolean("wifi", true)
         item("Download on Wi-Fi only", "", button(if (wifi) "On" else "Off", wifi) { prefs().edit().putBoolean("wifi", !wifi).apply(); if (Jobs.waiting() || Worker.busy()) Start.now(this, true); draw() })
         item("Download engine (yt-dlp)", engineLine.ifEmpty { "Version " + Engine.version(this) }, button("Update engine", true) { updateEngine(false) })
